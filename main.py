@@ -1,9 +1,12 @@
 import argparse
 import os
 
+import json
+
 from dotenv import load_dotenv
 from openai import OpenAI
 from prompts import system_prompt
+from call_function import available_functions
 
 
 def main() -> None: 
@@ -43,6 +46,7 @@ def main() -> None:
         model="openrouter/free",
         messages=messages,
         temperature=0,
+        tools=available_functions,
     )
     
     if not response.usage:
@@ -53,7 +57,24 @@ def main() -> None:
         print(f"Prompt tokens: {response.usage.prompt_tokens}")
         print(f"Response tokens: {response.usage.completion_tokens}")
 
-    print(response.choices[0].message.content)
+    message = response.choices[0].message
+
+    # Check if the model wants to call a function
+    if not message.tool_calls:
+        print("Response:")
+        print(message.content)
+        return
+
+    
+    for tool_call in message.tool_calls:
+        if tool_call.type != "function":
+            continue
+
+        function_args = json.loads(tool_call.function.arguments or "{}")
+        print(f"Calling function: {tool_call.function.name}({function_args})")
+
+     
+    
 
 
 if __name__ == "__main__":
